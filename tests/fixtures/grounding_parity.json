@@ -1,0 +1,118 @@
+{
+  "description": "Shared claim-level grounding parity fixture executed by both Python (src/ai/agent.py) and Node (api/ask.js).",
+  "rows": [
+    {
+      "sa2_code": "510011264",
+      "sa2_name": "Halls Creek",
+      "state_code": "WA",
+      "remoteness_category": "Very Remote Australia",
+      "population_total": 3546,
+      "seifa_irsd_score": 682,
+      "diabetes_prevalence": 16.8,
+      "mental_health_rate": 21.4,
+      "gp_visits_per_capita": 3.1,
+      "avoidable_hospitalisations_per_100k": 7420,
+      "life_expectancy": 73.4
+    },
+    {
+      "sa2_code": "702011054",
+      "sa2_name": "Katherine",
+      "state_code": "NT",
+      "remoteness_category": "Remote Australia",
+      "population_total": 10650,
+      "seifa_irsd_score": 815,
+      "diabetes_prevalence": 13.4,
+      "mental_health_rate": 19.6,
+      "gp_visits_per_capita": 4.2,
+      "avoidable_hospitalisations_per_100k": 5980,
+      "life_expectancy": 76.2
+    },
+    {
+      "sa2_code": "117031337",
+      "sa2_name": "Sydney - Haymarket - The Rocks",
+      "state_code": "NSW",
+      "remoteness_category": "Major Cities of Australia",
+      "population_total": 28450,
+      "seifa_irsd_score": 1052,
+      "diabetes_prevalence": 3.6,
+      "mental_health_rate": 14.2,
+      "gp_visits_per_capita": 6.8,
+      "avoidable_hospitalisations_per_100k": 1820,
+      "life_expectancy": 85.1
+    }
+  ],
+  "cases": [
+    {
+      "id": "GND-01",
+      "name": "Valid highest diabetes claim with exact metric value",
+      "answer": "Halls Creek has the highest diabetes prevalence at 16.8%, followed by Katherine at 13.4%.",
+      "expected_grounded": true
+    },
+    {
+      "id": "GND-02",
+      "name": "Valid lowest diabetes claim with exact metric value",
+      "answer": "Sydney - Haymarket - The Rocks has the lowest diabetes prevalence at 3.6% and a SEIFA IRSD score of 1052.",
+      "expected_grounded": true
+    },
+    {
+      "id": "GND-03",
+      "name": "Reject metric swap from same row (SEIFA 682 reported as diabetes)",
+      "answer": "Halls Creek has diabetes prevalence of 682%.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-04",
+      "name": "Reject superlative flip (highest SA2 called lowest)",
+      "answer": "Halls Creek has the lowest diabetes prevalence at 16.8%.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-05",
+      "name": "Reject unsupported national average multiplier claim",
+      "answer": "Halls Creek records diabetes prevalence of 16.8%, which is double the national average.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-06",
+      "name": "Reject cross-sentence ungrounded figure attribution",
+      "answer": "The top region records 16.2% diabetes. Halls Creek is first.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-07",
+      "name": "Reject swapped values between two SA2s",
+      "answer": "Halls Creek has diabetes prevalence of 3.6% while Sydney - Haymarket - The Rocks has 16.8%.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-08",
+      "name": "Reject fabricated entity absent from rows",
+      "answer": "Hobart has the highest diabetes prevalence at 16.8%.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-09",
+      "name": "Reject zero-number prose when quantitative rows exist",
+      "answer": "Halls Creek has the worst outcomes overall.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-10",
+      "name": "Reject fabricated number not present in any row",
+      "answer": "Katherine has a diabetes prevalence of 19.9%.",
+      "expected_grounded": false
+    },
+    {
+      "id": "GND-11",
+      "name": "Valid multi-metric claim for single SA2",
+      "answer": "Katherine has a SEIFA IRSD score of 815, diabetes prevalence of 13.4%, and 4.2 GP visits per capita.",
+      "expected_grounded": true
+    },
+    {
+      "id": "GND-12",
+      "name": "Reject reverse superlative flip (lowest SA2 called highest)",
+      "answer": "Sydney - Haymarket - The Rocks has the highest diabetes prevalence at 3.6%.",
+      "expected_grounded": false
+    }
+  ]
+}
