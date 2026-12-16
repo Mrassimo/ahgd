@@ -183,11 +183,14 @@ data_interim/**
 !data_interim/.gitkeep
 data_external/**
 !data_external/.gitkeep
-data/
+/data/
 *.csv
 *.xlsx
 *.xls
-*.json
+data_raw/**/*.json
+data_processed/**/*.json
+data_interim/**/*.json
+data_external/**/*.json
 *.parquet
 *.feather
 *.h5
@@ -343,6 +346,10 @@ configs/local.yaml
 configs/production.yaml
 secrets/
 credentials/
+credentials*.json
+*secret*.json
+service-account*.json
+.vercel/
 *.pem
 *.key
 *.cert
