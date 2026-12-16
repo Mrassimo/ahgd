@@ -1,0 +1,50 @@
+# V3 AI & Web CI only. The V2 ETL stack (requirements.txt / pytest / Docker-Airflow)
+# runs separately from this workflow.
+name: AHGD V3 AI & Web CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  python-ai-tests:
+    name: Python AI Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal AI dependencies
+        run: python3 -m pip install --upgrade pip && python3 -m pip install "numpy>=1.21.0,<2.0.0"
+
+      - name: Run Python AI unittest suite
+        run: python3 -m unittest discover -s tests/ai -v
+
+  web-engine-tests:
+    name: Web Engine & API Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python (for cross-engine parity test)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal Python dependency for parity test
+        run: python3 -m pip install --upgrade pip && python3 -m pip install "numpy>=1.21.0,<2.0.0"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Node web engine test suite
+        run: node --test tests/web/test_web_engine.mjs

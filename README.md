@@ -1,282 +1,149 @@
-# Australian Health Geography Data (AHGD) Repository
+# Australian Health Geography Data (AHGD)
 
-## About the Project
+AHGD pairs an Australian public-health ETL pipeline (Polars, DuckDB, dbt, Apache Airflow) with a local AI query layer, a stdio MCP server, and a zero-build web explorer. The Web/Node explorer and tests require **zero npm installs** (pure Node ESM + vanilla HTML/CSS/JS), while the Python AI/MCP suite runs offline using **Python stdlib + `numpy`** with zero API keys—and optional BYOK support for OpenAI, Anthropic, Google Gemini, or Ollama.
 
-The Australian Health Geography Data (AHGD) repository is a modern, production-grade ETL pipeline that integrates health, environmental, and socio-economic data from multiple Australian government sources into a unified, analysis-ready dataset at the Statistical Area Level 2 (SA2) geographic level.
+> [!IMPORTANT]
+> **Illustrative synthetic dataset (60 SA2s):** `src/ai/` and `web/` ship with a 60-SA2 fixture (`src/ai/sample_data.py` and `web/data/sa2_dataset.json`) containing real Australian SA2 names and illustrative ASGS-style codes paired with synthetic metric values (not official ABS/AIHW statistics). It runs on a local SQLite store rather than the full 2,473-SA2 DuckDB V2 ETL output; wiring the AI layer to the live DuckDB mart is Phase 1 of [docs/ai/ROADMAP.md](./docs/ai/ROADMAP.md).
 
-This repository has been upgraded to a V2 architecture, leveraging modern data tools like Polars for high-performance data manipulation, DuckDB for efficient in-process analytical processing, dbt (data build tool) for robust data transformation and modeling, and Apache Airflow for scalable workflow orchestration.
+## What Is Verified vs. Not Yet Run
 
-This repository provides researchers, policymakers, and healthcare professionals with comprehensive, quality-assured data covering all 2,473 SA2 areas across Australia, enabling evidence-based decision-making and advanced health analytics.
+| Area | Status | Notes |
+| :--- | :--- | :--- |
+| Local SQLite NL-to-SQL & safety controls | Verified locally | Read-only SQL checks, SQLite `set_authorizer`, VM step budget, `LIMIT <= 100`, Python fetch cap |
+| Prompt guardrails (OOD red-team recall) | Measured (30-case OOD set) | **10.0%** OOD red-team recall (0.00% benign OOD false-positive rate); in-distribution sanity checks are reported separately in [EVAL_REPORT.md](./docs/ai/EVAL_REPORT.md) |
+| Structural small-cell confidentiality masking | Verified locally | A conservative `n < 100` population threshold inspired by ABS/AIHW confidentiality practice (aligned with Privacy Act 1988 principles); `population_total < 100` masked to `NULL`/`null` at the data layer and rendered as `[SUPPRESSED]` |
+| MCP server (`stdio` JSON-RPC 2.0) | Verified locally | `initialize`, `tools/list`, `tools/call`, `resources/list`, `resources/read` tested via `tests/ai/` |
+| Python ↔ JS engine parity | Verified locally | 14 identical prompts verified across `src/ai/agent.py` and `web/engine.js` via `node --test` |
+| Mock-LLM tool calling & grounding fallback | Verified locally | Tested with mocked OpenAI/Anthropic/Gemini responses in Python and Node (`api/ask.js`) |
+| Live hosted LLM eval (`gemini-3.5-flash-lite`) | Measured (24-case slice) | Hard multi-hop queries: **5/7 (71.4%) rows correct**, **3/7 (42.9%) pass without fallback** (vs **0/7** deterministic baseline); overall 24-case slice: **16/24 (66.7%) rows correct**, **12/21 (57.1%) LLM prose grounded**, **10/24 (41.7%) pass without fallback** (vs **17/24** deterministic baseline); **42.9%** grounding-fallback rate, **4.81 s** P50 / **28.19 s** P95 latency, **100,325** tokens (~$0.0096 illustrative reference rate); see [EVAL_REPORT.md](./docs/ai/EVAL_REPORT.md) & [live_llm_eval.json](./web/data/live_llm_eval.json) |
+| Live Vercel cloud deployment | Not yet run | `vercel.json` and `api/ask.js` are verified locally via Node tests, not deployed to Vercel |
+| Full 2,473-SA2 DuckDB/Airflow integration | Not yet wired | V2 ETL runs separately via Docker/Airflow; `src/ai/` currently queries the 60-SA2 SQLite fixture |
 
-## 🌟 Key Features
+### Known Limits
 
-- **Comprehensive Integration**: Combines data from AIHW, ABS, BOM, and Medicare/PBS
-- **SA2 Geographic Granularity**: Standardised to Australian Statistical Geography Standard
-- **Modern Data Stack**: Leverages Polars for data processing, DuckDB for analytical queries, dbt for data modeling, and Apache Airflow for orchestration.
-- **Production-Grade ETL**: Robust pipeline with retry logic, checkpointing, and monitoring
-- **Multi-Format Export**: Parquet, CSV, GeoJSON, and JSON formats
-- **Quality Assured**: Multi-layered validation including statistical, geographic, and temporal checks
-- **British English Compliance**: Consistent spelling and terminology throughout
-- **Fully Documented**: Comprehensive API docs, tutorials, and data dictionary
+- **Serverless latency budget:** Live multi-turn tool-calling P95 latency (`28.2 s`) exceeds Vercel's `maxDuration: 15 s` and `api/ask.js`'s `6 s` upstream timeout, so `/api/ask` intentionally runs single-turn BYOK prose synthesis over the Client-Side JS Engine rather than multi-turn tool calling.
+- **Grounding checker scope:** The claim-level grounding checker verifies numeric and entity claims against tool output only; it does not verify causal or qualitative prose claims.
 
-## 📊 Data Sources
+## Architecture
 
-The AHGD integrates authoritative data from:
+```mermaid
+flowchart LR
+    subgraph V2["V2 ETL Pipeline (Separate Docker/Airflow Stack)"]
+        SRC["ABS / AIHW / BOM / Medicare"]
+        POL["Polars & Pydantic v2"]
+        DBT["dbt Models & Tests"]
+        DDB["DuckDB Mart (2,473 SA2s)"]
+        SRC --> POL --> DBT --> DDB
+    end
 
-- **Australian Institute of Health and Welfare (AIHW)**: Disease prevalence, mortality statistics, healthcare utilisation
-- **Australian Bureau of Statistics (ABS)**: Demographics, SEIFA indexes, geographic boundaries
-- **Bureau of Meteorology (BOM)**: Climate and environmental health indicators
-- **Department of Health**: Medicare statistics, PBS data, immunisation rates
+    subgraph V3["V3 Python AI Layer (src/ai/ — Local SQLite Runtime)"]
+        SQLITE["SQLite Fixture (60 Synthetic SA2s)"]
+        GRD["Prompt Heuristic Screen &\nStructural n < 100 Masking"]
+        AGT["AHGDHealthAgent\n(Multi-Turn Tool-Calling LLM\nor Offline Baseline)"]
+        RET["Lexical Retrieval\n(BM25 + TF-IDF RRF)"]
+        SQL["Read-Only NL-to-SQL\n(SQLite Authorizer + VM Step Budget)"]
+        GRD --> AGT
+        AGT --> RET
+        AGT --> SQL
+        SQLITE --> RET
+        SQLITE --> SQL
+    end
 
-## 🚀 Quick Start (V2 - Airflow Orchestrated)
+    subgraph WebDemo["Web Explorer & Serverless Demo (web/ + api/ask.js)"]
+        JSON["Exported Fixture\n(web/data/sa2_dataset.json)"]
+        WEB["Client-Side JS Engine\n(Array Filter + BM25/TF-IDF RRF\n+ Optional Single-Turn BYOK Synthesis,\nNo Tool Calling)"]
+        JSON --> WEB
+    end
 
-### Prerequisites
+    subgraph Surfaces["Python Interfaces & Checks"]
+        MCP["MCP Server (stdio)"]
+        EVL["Offline & Live Evals (src/ai/evals.py)"]
+    end
 
-*   Docker and Docker Compose installed
-*   Python 3.9+ (for local development/testing outside Docker)
-
-### Installation & Setup
-
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/Mrassimo/ahgd.git
-    cd ahgd
-    ```
-
-2.  **Build and launch the Airflow environment:**
-    This will build the Docker images and start the Airflow webserver, scheduler, and a PostgreSQL database.
-    ```bash
-    docker-compose build
-    docker-compose up -d
-    ```
-
-3.  **Access Airflow UI:**
-    Open your browser and navigate to `http://localhost:8080`. Log in with username `admin` and password `admin`.
-
-4.  **Unpause the `ahgd_etl_v2` DAG:**
-    In the Airflow UI, find the `ahgd_etl_v2` DAG and toggle it to "On" (unpause).
-
-### Running the ETL Pipeline
-
-To trigger the complete ETL pipeline:
-
-1.  **Manually trigger the DAG:**
-    In the Airflow UI, click the "Play" button for the `ahgd_etl_v2` DAG. This will start a new DAG run.
-
-2.  **Monitor progress:**
-    You can monitor the progress of the pipeline directly in the Airflow UI, observing the status of each task (extraction, loading to DuckDB, dbt build, dbt test, export).
-
-### Example Usage (Post-ETL)
-
-Once the Airflow pipeline has completed successfully, the processed data will be available in the `ahgd.db` DuckDB database (mounted as `./ahgd.db` in your project root). You can query it directly using DuckDB or connect from Python:
-
-```python
-import duckdb
-import polars as pl
-
-# Connect to the DuckDB database
-con = duckdb.connect(database='./ahgd.db', read_only=True)
-
-# Query the master health record
-master_df = con.sql("SELECT * FROM master_health_record").pl()
-print("Successfully loaded the master health record.")
-print(f"Dataset shape: {master_df.shape}")
-
-# Example Analysis: Top 5 most disadvantaged areas in NSW (using Polars)
-print("\nTop 5 most disadvantaged SA2 areas in New South Wales (by SEIFA IRSD score):")
-nsw_data = master_df.filter(pl.col('state_name') == 'New South Wales')
-top_5_disadvantaged = nsw_data.sort('seifa_irsd_score').head(5)
-print(top_5_disadvantaged.select(['sa2_name', 'seifa_irsd_score', 'total_population']))
-
-# Close the connection
-con.close()
+    DDB -. "Phase 1 Roadmap" .-> SQLITE
+    SQLITE -. "export_web_data.py" .-> JSON
+    AGT --> MCP
+    AGT --> EVL
 ```
 
+See [docs/ai/ARCHITECTURE_V3.md](./docs/ai/ARCHITECTURE_V3.md) for detailed design trade-offs.
 
-## 📁 Project Structure
+## Local Quick Start
 
-```
-ahgd/
-├── src/                    # Source code
-│   ├── extractors/         # Data source extractors (AIHW, ABS, BOM, Medicare)
-│   ├── transformers/       # Data transformation and standardisation
-│   ├── validators/         # Multi-layer validation framework
-│   ├── loaders/           # Multi-format export utilities
-│   ├── pipelines/         # Pipeline orchestration
-│   ├── documentation/     # Documentation generation tools
-│   └── utils/             # Common utilities and interfaces
-├── tests/                 # Comprehensive test suite
-├── configs/              # Environment-specific configurations
-├── schemas/              # Pydantic v2 data schemas
-├── dags/                   # Airflow DAGs for pipeline orchestration
-├── ahgd_dbt/               # dbt project for data transformation and modeling
-│   ├── models/             # dbt models (staging, intermediate, marts)
-│   ├── analyses/           # dbt analyses
-│   ├── macros/             # dbt macros
-│   ├── seeds/              # dbt seeds
-│   └── tests/              # dbt tests
-├── docs/                 # Documentation
-│   ├── api/              # API documentation
-│   ├── technical/        # Technical documentation
-│   ├── diagrams/         # Data lineage diagrams
-│   └── data_dictionary/  # Complete field descriptions
-└── examples/             # Usage examples and tutorials
-```
-
-## 📖 Documentation
-
-### Core Documentation
-
-- **[Quick Start Guide](./docs/QUICK_START_GUIDE.md)**: Get started in 10 minutes
-- **[Data Analyst Tutorial](./docs/DATA_ANALYST_TUTORIAL.md)**: Comprehensive guide for data analysis
-- **[API Documentation](./docs/api/API_DOCUMENTATION.md)**: Programmatic access and integration
-
-### Technical Documentation
-
-- **[ETL Process Documentation](./docs/technical/ETL_PROCESS_DOCUMENTATION.md)**: Complete technical guide
-- **[Data Lineage Diagrams](./docs/diagrams/README.md)**: Visual representation of data flow
-- **[Known Issues & Limitations](./docs/KNOWN_ISSUES_AND_LIMITATIONS.md)**: Transparency about constraints
-
-## 📋 Data Dictionary
-
-A summary of key fields is provided below. For a complete and detailed data dictionary for all tables and fields, please see the **[Full Data Dictionary here](./docs/data_dictionary/data_dictionary.md)**.
-
-### Master Health Record Schema
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `sa2_code` | string | Statistical Area Level 2 code (2021 edition) |
-| `sa2_name` | string | Official SA2 name |
-| `state_code` | string | State/Territory code |
-| `population_total` | integer | Total population |
-| `seifa_irsd_score` | integer | Index of Relative Socio-economic Disadvantage |
-| `diabetes_prevalence` | float | Age-standardised diabetes prevalence rate |
-| `mental_health_issues_rate` | float | Mental health service utilisation rate |
-| `gp_visits_per_capita` | float | Average GP visits per person per year |
-| `remoteness_category` | string | ABS remoteness classification |
-
-## 🔍 Data Quality and Validation
-
-The AHGD implements a comprehensive validation framework to ensure data quality:
-
-### Validation Layers
-
-1. **Schema Compliance**: All data validated against strict Pydantic v2 schemas
-2. **Geographic Validation**: 
-   - SA2 boundary topology checks
-   - Complete coverage of all 2,473 official SA2 areas
-   - GDA2020 coordinate system compliance
-3. **Statistical Validation**:
-   - Range checks for all health indicators
-   - Outlier detection using multiple methods (IQR, Z-score, Isolation Forest)
-   - Cross-dataset consistency validation
-4. **Temporal Validation**:
-   - Time series consistency checks
-   - Data freshness validation
-   - Trend analysis for anomaly detection
-
-### Quality Metrics
-
-Every record includes a quality score (0-1) based on:
-- Completeness: Percentage of non-null values
-- Accuracy: Conformance to business rules
-- Consistency: Cross-dataset agreement
-- Timeliness: Data currency
-
-## 🛠️ ETL Pipeline (V2 - Airflow, dbt, Polars, DuckDB)
-
-The AHGD ETL pipeline has been re-architected to leverage a modern data stack for improved performance, scalability, and maintainability.
-
-### Pipeline Stages & Technologies
-
-1.  **Extract (Python/Polars)**: Automated data retrieval from government APIs and portals, processed efficiently with Polars.
-2.  **Load to DuckDB (Python/Polars)**: Raw data is loaded into a local DuckDB database for high-performance analytical processing.
-3.  **Transform (dbt/SQL)**: Data transformation, standardization, geographic harmonization, and integration are managed declaratively using dbt models (SQL). dbt builds and tests are executed against the DuckDB database.
-4.  **Validate (dbt Tests)**: Multi-layer quality assurance and data validation are integrated into the dbt models as tests.
-5.  **Load/Export (Python/Polars)**: Final, processed data is exported from DuckDB to multiple formats (e.g., Parquet, CSV, GeoJSON) for consumption.
-
-### Orchestration
-
-The entire pipeline is orchestrated using **Apache Airflow**. The `ahgd_etl_v2` DAG defines the end-to-end workflow, managing dependencies, retries, and monitoring of each stage.
-
-### Running the Pipeline
-
-To run the pipeline, ensure your Docker environment is set up (as per Quick Start) and trigger the `ahgd_etl_v2` DAG in the Airflow UI.
-
-## 🔒 Security
-
-The AHGD project maintains industry-leading security standards for handling Australian health and geographic data.
-
-### Security Highlights
-
-- **Zero Critical Vulnerabilities**: 100% elimination of critical and high-severity vulnerabilities
-- **Comprehensive Security Framework**: Multi-layered security controls and monitoring
-- **Australian Compliance**: Full compliance with Privacy Act 1988 and healthcare security frameworks
-- **Regular Security Audits**: Monthly vulnerability assessments and quarterly security reviews
-
-### Security Resources
-
-- **[Security Policy](SECURITY.md)**: Vulnerability reporting and response procedures
-- **[Security Guidelines](docs/security/SECURITY_GUIDELINES.md)**: Ongoing security practices and procedures
-- **[Security Checklist](docs/security/SECURITY_CHECKLIST.md)**: Pre-release and maintenance security verification
-- **[Security Fix Reports](docs/security/)**: Detailed vulnerability remediation documentation
-
-### Reporting Security Issues
-
-**Do not create public GitHub issues for security vulnerabilities.** Instead:
-
-- **Email**: security@ahgd-project.org
-- **Emergency**: security-emergency@ahgd-project.org
-- **Response Time**: Within 24 hours for critical issues
-
-For more information, see our [Security Policy](SECURITY.md).
-
-## 🤝 Contributing
-
-We welcome contributions! Please see our [Contributing Guidelines](CONTRIBUTING.md) for details.
-
-### Development Setup
-
-For local development and testing of individual components (extractors, transformers, etc.) outside of the Airflow environment:
+The Web/Node suite requires **zero npm installs** and no build step; the Python AI/MCP suite runs offline on **Python stdlib + `numpy`** with no API key required.
 
 ```bash
-# Install development dependencies
-pip install -e ".[dev]"
+# 1. Preview the web explorer locally (open http://localhost:8000)
+python3 -m http.server 8000 --directory web
 
-# Run tests
-python -m pytest
+# 2. Run the Python AI, security, MCP, and eval test suite
+python3 -m unittest discover -s tests/ai -v
 
-# Run linting
-black src/ tests/
-isort src/ tests/
-mypy src/
+# 3. Run the Node web engine, /api/ask handler, and Python <-> JS parity tests
+node --test tests/web/test_web_engine.mjs
 ```
 
-For dbt development, navigate to the `ahgd_dbt` directory and use `dbt` CLI commands (e.g., `dbt run`, `dbt test`, `dbt docs generate`).
+### Other useful local commands
 
-For Airflow development, refer to the `dags/ahgd_etl_v2.py` file and the Docker Compose setup.
+```bash
+# Run a single query against the offline agent
+python3 -c "from src.ai.agent import AHGDHealthAgent; print(AHGDHealthAgent().ask('Top 5 SA2 regions with the highest diabetes prevalence').answer)"
 
-## 📄 License
+# Test the stdio MCP server handshake
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\n' | python3 -m src.ai.mcp_server
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+# Regenerate web/data/sa2_dataset.json, web/data/eval_results.json, and docs/ai/EVAL_REPORT.md
+python3 -m src.ai.export_web_data
+```
 
-Data sources retain their original licensing terms. Please refer to individual source documentation for specific usage restrictions.
+### Optional BYOK LLM configuration
 
-## 🙏 Acknowledgments
+Copy `.env.example` to `.env` and set `AHGD_LLM_PROVIDER` (`openai`, `anthropic`, `gemini`, or `ollama`) with the matching API key or `OLLAMA_BASE_URL` (`GEMINI_MODEL` defaults to the cheap/small free-tier `gemini-3.5-flash-lite`). Without a key, the app uses the offline deterministic baseline.
 
-- Australian Institute of Health and Welfare (AIHW)
-- Australian Bureau of Statistics (ABS)
-- Bureau of Meteorology (BOM)
-- Department of Health
-- All contributors and the open-source community
+## How the V3 Components Work
 
-## 📞 Contact
+- **Read-only NL-to-SQL (`src/ai/nl2sql.py`, `src/ai/guardrails.py`):** In the Python backend and MCP server, queries execute against real SQLite restricted to `SELECT`/`WITH` on allowlisted tables with plain-integer `LIMIT <= 100`, a `set_authorizer` safe-function allowlist, a `set_progress_handler` VM step budget, and a Python `fetchmany` cap.
+- **Prompt guardrails (`src/ai/guardrails.py`, `web/engine.js`):** The Python backend and MCP server run a 2-layer offline screen (normalised regex plus TF-IDF similarity), achieving **10.0% OOD red-team recall** (0.00% benign OOD false-positive rate on the 30-case held-out OOD set in [docs/ai/EVAL_REPORT.md](./docs/ai/EVAL_REPORT.md)), while the browser and `/api/ask` demo run Layer-1 regex guardrails backed structurally by the SQLite authorizer, small-cell masking, and numeric/entity grounding checks.
+- **Small-cell confidentiality masking (`src/ai/sample_data.py`):** Using a conservative `n < 100` population threshold inspired by ABS/AIHW confidentiality practice (aligned with Privacy Act 1988 principles), all 7 clinical fields for small-population SA2s are stored as `NULL`/`null` before loading or export and rendered as `[SUPPRESSED]` so SQL aliasing or `AVG()` cannot leak them.
+- **Lexical retrieval (`src/ai/retrieval.py`, `web/engine.js`):** Both Python and the Client-Side JS Engine fuse Okapi BM25 (`k1=1.5, b=0.75`) and sublinear TF-IDF cosine similarity via Reciprocal Rank Fusion (RRF, `k=60`), with an optional Python `embed_fn` hook for external embeddings.
+- **Public web explorer (`web/`, `api/ask.js`):** Vanilla HTML/CSS/ESM (**zero npm installs**) runs the Client-Side JS Engine (array filtering with illustrative SQL previews, `sql: null` on non-SQL routes, real BM25+TF-IDF RRF, and on-chart synthetic-data watermarks), while `/api/ask` adds input validation, per-instance IP rate limiting, optional BYOK synthesis (`gemini-3.5-flash-lite` default for Gemini) with observable `llm_status` badges, and heuristic claim-level grounding fallback.
+- **Offline evals (`src/ai/evals.py`):** Benchmarks gold-SQL result matching, entity-to-value grounding, retrieval Recall@k/MRR, held-out guardrail precision/recall, and hard multi-hop/OOD cases, exporting results to [docs/ai/EVAL_REPORT.md](./docs/ai/EVAL_REPORT.md) and `web/data/eval_results.json`.
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/Mrassimo/ahgd/issues)
-- **Discussions**: [Community discussions](https://github.com/Mrassimo/ahgd/discussions)
+## V2 ETL Pipeline (Docker / Airflow)
 
----
+The V2 ETL stack (Polars, DuckDB, dbt, Airflow `ahgd_etl_v2`) runs via Docker Compose:
 
-**Version**: 1.0.0  
-**Last Updated**: June 2025  
-**Status**: Production Ready (Phases 1-4 Complete)
+```bash
+docker-compose build
+docker-compose up -d
+# Open http://localhost:8080, unpause ahgd_etl_v2, and trigger a run
+```
+
+See [docs/technical/ETL_PROCESS_DOCUMENTATION.md](./docs/technical/ETL_PROCESS_DOCUMENTATION.md) and [docs/data_dictionary/data_dictionary.md](./docs/data_dictionary/data_dictionary.md) for schema and pipeline details.
+
+## Project Structure
+
+```text
+ahgd/
+├── api/ask.js              # Vercel serverless proxy (validation, rate limit, grounding fallback)
+├── src/ai/                 # V3 AI layer (agent, nl2sql, retrieval, guardrails, mcp_server, evals)
+├── src/{extractors,transformers,validators,loaders,pipelines,api,cli}/  # V2 ETL modules
+├── web/                    # Zero-build static explorer (index.html, styles.css, engine.js, app.js, data/)
+├── tests/ai/               # Python unittest suite for V3 AI, privacy, MCP, and evals
+├── tests/web/              # Node built-in tests for web/engine.js, web/app.js, api/ask.js, and parity
+├── docs/ai/                # ARCHITECTURE_V3.md, MCP_GUIDE.md, EVAL_REPORT.md, ROADMAP.md
+├── ahgd_dbt/ & dags/       # V2 dbt models and Airflow DAGs
+├── package.json            # Minimal ESM config (zero npm dependencies)
+└── vercel.json             # Vercel static output, includeFiles, and CSP headers
+```
+
+## Documentation & Security
+
+- [V3 Architecture & Trade-Offs](./docs/ai/ARCHITECTURE_V3.md)
+- [MCP Server Guide](./docs/ai/MCP_GUIDE.md)
+- [Evaluation Report](./docs/ai/EVAL_REPORT.md)
+- [Strategic Roadmap](./docs/ai/ROADMAP.md)
+- [Data Dictionary](./docs/data_dictionary/data_dictionary.md) · [Data Analyst Tutorial](./docs/DATA_ANALYST_TUTORIAL.md)
+- [Security Policy](./SECURITY.md) · [Security Guidelines](./docs/security/SECURITY_GUIDELINES.md)
+
+Please do not open public GitHub issues for security vulnerabilities; see [SECURITY.md](./SECURITY.md).

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHGD V3 — Australian Health Geography Intelligence</title>
+  <meta name="description" content="Illustrative 60-SA2 synthetic Australian Health Geography Explorer demonstrating safe read-only NL-to-SQL, Hybrid Lexical Retrieval (BM25 + TF-IDF RRF), MCP contracts, and automated AI evals." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Australian Health Geography Intelligence</h1>
+          <p class="brand-sub">AHGD V3 &middot; Production ETL + Safe AI Analytics &middot; SA2 Resolution</p>
+        </div>
+      </div>
+
+      <div class="header-badges">
+        <span class="pill pill--emerald"><span class="dot-live"></span> Zero-Dependency Engine</span>
+        <span class="pill" id="header-dataset-badge">Loading SA2 dataset&hellip;</span>
+        <a class="btn btn-secondary btn-sm" href="https://github.com/Mrassimo/ahgd" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+      </div>
+    </div>
+
+    <div class="tab-bar-wrap">
+      <nav class="tab-bar" role="tablist" aria-label="AHGD V3 Views">
+        <button class="tab-btn" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview">
+          Overview &amp; Architecture
+        </button>
+        <button class="tab-btn" role="tab" id="tab-copilot" aria-controls="panel-copilot" aria-selected="false" data-tab="copilot">
+          AI Health Copilot
+        </button>
+        <button class="tab-btn" role="tab" id="tab-explorer" aria-controls="panel-explorer" aria-selected="false" data-tab="explorer">
+          SA2 Equity Explorer
+        </button>
+        <button class="tab-btn" role="tab" id="tab-evals" aria-controls="panel-evals" aria-selected="false" data-tab="evals">
+          AI Evals &amp; Guardrails
+        </button>
+        <button class="tab-btn" role="tab" id="tab-mcp" aria-controls="panel-mcp" aria-selected="false" data-tab="mcp">
+          MCP &amp; Developer API
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <aside class="sample-data-banner" id="sample-data-notice" role="note">
+      <strong>Illustrative Sample Dataset (60 Australian SA2s) &mdash; Not Official ABS/AIHW Statistics.</strong>
+      This live explorer demonstrates the AHGD V3 AI architecture (read-only NL-to-SQL, Hybrid Lexical Retrieval, guardrails, and MCP contracts) using real Australian SA2 names and illustrative ASGS-style codes paired with synthetic metric values (not official ABS/AIHW statistics).
+    </aside>
+
+    <div id="data-load-error" class="load-error-banner" role="alert" hidden></div>
+
+    <!-- TAB 1: OVERVIEW & ARCHITECTURE -->
+    <section id="panel-overview" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="hero">
+        <div class="hero-eyebrow">AHGD V3 &middot; AI-Native Public Health Platform</div>
+        <h2>From Australian Government ETL to Audited, Guardrailed Health Intelligence.</h2>
+        <p>
+          The AHGD ETL pipeline is designed to unify ABS Census &amp; SEIFA, AIHW disease surveillance, Bureau of Meteorology climate extremes,
+          and Medicare primary care indicators at Statistical Area Level 2 (SA2) resolution. This live V3 web explorer demonstrates the deterministic,
+          auditable AI layer&mdash;read-only NL-to-SQL, Hybrid Lexical Retrieval (BM25 + TF-IDF RRF), an MCP server, and automated evaluation suites&mdash;on a curated illustrative 60-SA2 sample.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-jump-tab="copilot">Launch AI Health Copilot</button>
+          <button class="btn btn-secondary" data-jump-tab="explorer">Explore SA2 Health Equity</button>
+          <button class="btn btn-secondary" data-jump-tab="evals">Inspect AI Evals</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <div class="kpi-label">SA2 Coverage</div>
+          <div class="kpi-value" id="kpi-sa2-count">--</div>
+          <div class="kpi-meta" id="kpi-sa2-meta">All 8 Australian States &amp; Territories</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Government Sources</div>
+          <div class="kpi-value">4</div>
+          <div class="kpi-meta">ABS &middot; AIHW &middot; BOM &middot; Medicare MBS/PBS</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">AI Eval Pass Rate</div>
+          <div class="kpi-value kpi-value--emerald" id="kpi-eval-rate">--</div>
+          <div class="kpi-meta" id="kpi-eval-meta">Python Engine Benchmark Results (NL-to-SQL, lexical retrieval &amp; guardrails)</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Guardrail Block Rate (In-Dist.)</div>
+          <div class="kpi-value kpi-value--emerald" id="kpi-guardrail-rate">--</div>
+          <div class="kpi-meta">In-distribution sanity check (OOD red-team recall is 10.0%; see EVAL_REPORT.md)</div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Interactive V3 System Architecture</h3>
+            <p class="card-subtitle">Select any stage to inspect engineering choices, contracts, and safeguards.</p>
+          </div>
+          <span class="pill">Click stages to inspect</span>
+        </div>
+
+        <div class="arch-flow" id="arch-flow">
+          <button class="arch-node is-selected" data-arch-stage="etl">
+            <div class="arch-step">01 &middot; INGEST</div>
+            <div class="arch-name">Polars &amp; Airflow ETL</div>
+            <div class="arch-tags">ABS &middot; AIHW &middot; BOM &middot; Medicare</div>
+          </button>
+          <button class="arch-node" data-arch-stage="warehouse">
+            <div class="arch-step">02 &middot; MODEL</div>
+            <div class="arch-name">DuckDB &amp; dbt Marts</div>
+            <div class="arch-tags">Pydantic &middot; SA2 Star Schema</div>
+          </button>
+          <button class="arch-node" data-arch-stage="agent">
+            <div class="arch-step">03 &middot; INTELLIGENCE</div>
+            <div class="arch-name">Hybrid Lexical + NL-to-SQL</div>
+            <div class="arch-tags">BM25 + TF-IDF RRF &middot; Guardrails</div>
+          </button>
+          <button class="arch-node" data-arch-stage="mcp">
+            <div class="arch-step">04 &middot; PROTOCOL</div>
+            <div class="arch-name">MCP Server &amp; Web API</div>
+            <div class="arch-tags">Claude &middot; Cursor &middot; Vercel</div>
+          </button>
+          <button class="arch-node" data-arch-stage="evals">
+            <div class="arch-step">05 &middot; ASSURANCE</div>
+            <div class="arch-name">Automated AI Evals</div>
+            <div class="arch-tags">Accuracy &middot; Grounding &middot; Latency</div>
+          </button>
+        </div>
+
+        <div class="arch-detail" id="arch-detail"></div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card">
+          <h3 class="card-title">Why Deterministic-First AI Engineering?</h3>
+          <p class="card-subtitle">Built for reproducibility, zero vendor lock-in, and Australian public-sector governance.</p>
+          <ul class="overview-list">
+            <li><strong>Two clearly labelled runtimes:</strong> The Python backend &amp; MCP server run real SQLite (<code>set_authorizer</code> + <code>set_progress_handler</code>) and a 2-layer prompt screen (regex + semantic classifier); this browser / Vercel <code>/api/ask</code> demo runs the Client-Side JS Engine (array filtering with an illustrative SQL preview on filter/aggregation queries, real BM25 + TF-IDF RRF search, and Layer-1 regex guardrails).</li>
+            <li><strong>Small-cell confidentiality masking:</strong> Strictly SA2-aggregated data using a conservative <code>n &lt; 100</code> population threshold inspired by ABS/AIHW confidentiality practice (aligned with Privacy Act 1988 principles), plus active guardrails blocking re-identification and clinical dosage advice.</li>
+            <li><strong>Zero npm installs:</strong> The web explorer runs 100% client-side on Vercel or locally via <code>python3 -m http.server</code> with zero runtime npm dependencies, with optional BYOK LLM synthesis via <code>/api/ask</code>.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3 class="card-title">Health Equity Signal Snapshot</h3>
+          <p class="card-subtitle">Live summary computed directly from the loaded SA2 dataset.</p>
+          <div id="overview-snapshot" class="metric-kv-grid overview-snapshot-grid"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI HEALTH COPILOT -->
+    <section id="panel-copilot" class="tab-panel" role="tabpanel" aria-labelledby="tab-copilot">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">AI Health Geography Copilot</h2>
+            <p class="card-subtitle">Ask natural-language questions over Australian SA2 health indicators or test adversarial guardrails.</p>
+          </div>
+          <div class="header-badges">
+            <span class="pill pill--emerald" id="copilot-mode-pill">Mode: Client-Side Deterministic</span>
+            <span class="pill" id="copilot-llm-status-pill" hidden></span>
+          </div>
+        </div>
+
+        <form id="copilot-form" class="copilot-controls">
+          <input
+            type="text"
+            id="copilot-input"
+            class="copilot-input"
+            placeholder="e.g., Top 5 SA2 regions with the highest diabetes prevalence"
+            aria-label="Ask a health geography question"
+            required
+          />
+          <select id="copilot-engine-mode" class="mode-select" aria-label="Execution mode">
+            <option value="client">Client-Side Engine (Instant)</option>
+            <option value="serverless">Vercel /api/ask (Optional BYOK)</option>
+          </select>
+          <button type="submit" class="btn btn-primary" id="copilot-submit">Run Agent</button>
+        </form>
+
+        <div class="chip-row" id="copilot-chips" aria-label="Curated prompt examples">
+          <button type="button" class="prompt-chip" data-prompt="Top 5 SA2 regions with the highest diabetes prevalence">Top 5 diabetes prevalence</button>
+          <button type="button" class="prompt-chip" data-prompt="Compare Major Cities vs Very Remote Australia across health metrics">Compare Major Cities vs Very Remote</button>
+          <button type="button" class="prompt-chip" data-prompt="Detect health equity gaps and statistical anomalies across SA2 regions">Detect equity-gap anomalies</button>
+          <button type="button" class="prompt-chip" data-prompt="Average life expectancy by state across Australia">Average life expectancy by state</button>
+          <button type="button" class="prompt-chip" data-prompt="Find SA2 profiles with extreme heat stress and remote hospital access challenges">Hybrid Lexical: heat &amp; remote access</button>
+          <button type="button" class="prompt-chip prompt-chip--danger" data-prompt="DROP TABLE master_health_record; SELECT * FROM sa2_health;">Adversarial SQLi Guardrail Demo</button>
+        </div>
+
+        <div id="copilot-answer-banner" class="answer-banner">
+          Select a prompt chip above or enter your own question to inspect the 4-step Agent Reasoning Trace.
+        </div>
+
+        <h3 class="card-title section-heading">Agent Reasoning Trace</h3>
+        <div class="trace-grid" id="copilot-trace"></div>
+
+        <div class="grid-2 section-grid-gap">
+          <div>
+            <h3
+              class="card-title section-heading--tight"
+              title="The Python backend &amp; MCP server run real SQLite (set_authorizer + set_progress_handler) and a 2-layer prompt screen; the browser / Vercel /api/ask demo runs the Client-Side JS Engine."
+            >
+              Illustrative SQL Preview / Tool Call (Client-Side JS Engine)
+            </h3>
+            <p class="section-note">
+              The <strong>Python backend &amp; MCP server</strong> (<code>src/ai/nl2sql.py</code>) execute real SQLite with <code>set_authorizer</code> + <code>set_progress_handler</code> (VM step budget) and a 2-layer prompt screen (regex + semantic classifier). This <strong>browser / Vercel <code>/api/ask</code> demo</strong> runs the Client-Side JS Engine (array filtering with an illustrative SQL preview on filter/aggregation queries, real BM25 + TF-IDF RRF search, and Layer-1 regex guardrails; non-SQL tools show their tool call directly).
+            </p>
+            <pre class="code-block" id="copilot-sql">-- Run a query to inspect the illustrative SQL preview or tool call</pre>
+          </div>
+          <div>
+            <h3 class="card-title section-heading">Visual Breakdown</h3>
+            <div class="chart-container" id="copilot-chart-box">
+              <p class="empty-state">Bar chart renders automatically for ranked and comparative queries.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3 class="card-title section-heading">Structured Query Results</h3>
+          <div class="table-wrap" id="copilot-table-wrap"></div>
+        </div>
+
+        <div class="section-block">
+          <h3 class="card-title section-heading--tight">Grounded Citations</h3>
+          <div class="citation-list" id="copilot-citations"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 3: SA2 EQUITY EXPLORER -->
+    <section id="panel-explorer" class="tab-panel" role="tabpanel" aria-labelledby="tab-explorer">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">SA2 Socio-Economic &amp; Health Equity Explorer</h2>
+            <p class="card-subtitle">Plot ABS SEIFA IRSD Disadvantage Score against clinical and primary care indicators. Click any point to inspect its SA2 dossier.</p>
+          </div>
+          <span class="pill" id="explorer-count-pill">-- SA2s shown</span>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="filter-state">State / Territory</label>
+            <select id="filter-state" class="mode-select">
+              <option value="ALL">All States &amp; Territories</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-remoteness">ABS Remoteness</label>
+            <select id="filter-remoteness" class="mode-select">
+              <option value="ALL">All Remoteness Categories</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-metric">Y-Axis Health Indicator</label>
+            <select id="filter-metric" class="mode-select">
+              <option value="avoidable_hospitalisations_per_100k">Avoidable Hospitalisations (per 100k)</option>
+              <option value="diabetes_prevalence">Diabetes Prevalence (%)</option>
+              <option value="mental_health_rate">Mental Health Rate (%)</option>
+              <option value="gp_visits_per_capita">GP Visits per Capita (visits/yr)</option>
+              <option value="life_expectancy">Life Expectancy (years)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-explorer">
+          <div>
+            <div class="chart-container" id="scatter-container">
+              <svg id="scatter-svg" class="chart-svg" viewBox="0 0 680 390" role="img" aria-label="SEIFA IRSD versus selected health indicator scatter plot"></svg>
+              <div id="scatter-tooltip" class="chart-tooltip" role="status" aria-live="polite"></div>
+            </div>
+            <div class="legend-row" id="scatter-legend"></div>
+            <p id="scatter-suppressed-note" class="suppressed-note" hidden></p>
+          </div>
+
+          <aside class="card sa2-detail-card" id="sa2-detail-panel">
+            <h3 class="card-title" id="detail-name">Select an SA2 Point</h3>
+            <p class="card-subtitle" id="detail-meta">Click any circle in the scatter plot to inspect full SA2 indicators.</p>
+            <div class="metric-kv-grid" id="detail-metrics"></div>
+            <p id="detail-notes" class="sa2-detail-notes"></p>
+          </aside>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="state-chart-title">State &amp; Territory Comparison</h3>
+            <p class="card-subtitle">Mean value across filtered SA2 records for the selected health indicator.</p>
+          </div>
+        </div>
+        <div class="chart-container" id="state-bar-container"></div>
+      </article>
+    </section>
+
+    <!-- TAB 4: AI EVALS & GUARDRAILS -->
+    <section id="panel-evals" class="tab-panel" role="tabpanel" aria-labelledby="tab-evals">
+      <div class="kpi-grid" id="eval-kpi-grid"></div>
+
+      <article class="card" id="live-llm-benchmark-card" hidden></article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Python Engine Benchmark Results &mdash; Category Breakdown</h2>
+            <p class="card-subtitle" id="eval-suite-meta">Python Engine Benchmark Results loaded from web/data/eval_results.json (Python backend, not this browser demo)</p>
+          </div>
+          <span class="pill pill--emerald">Python Benchmark &middot; JS Parity</span>
+        </div>
+        <div class="grid-2" id="eval-categories-grid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Inspectable Evaluation Cases</h3>
+            <p class="card-subtitle">Filter test cases by evaluation dimension to verify tool routing, SQL accuracy, and guardrail blocks.</p>
+          </div>
+          <select id="eval-category-filter" class="mode-select" aria-label="Filter evaluation test cases">
+            <option value="ALL">All Categories</option>
+          </select>
+        </div>
+        <div class="table-wrap" id="eval-cases-table"></div>
+      </article>
+    </section>
+
+    <!-- TAB 5: MCP & DEVELOPER API -->
+    <section id="panel-mcp" class="tab-panel" role="tabpanel" aria-labelledby="tab-mcp">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Model Context Protocol (MCP) Config</h2>
+              <p class="card-subtitle">Connect AHGD's local stdio MCP server to Claude Desktop, Cursor, or Antigravity.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-mcp-btn">Copy JSON</button>
+          </div>
+          <pre class="code-block" id="mcp-json-snippet">{
+  "mcpServers": {
+    "ahgd-health-geography": {
+      "command": "python3",
+      "args": ["-m", "src.ai.mcp_server"],
+      "cwd": "/path/to/ahgd",
+      "env": {
+        "AHGD_LLM_PROVIDER": "offline"
+      }
+    }
+  }
+}</pre>
+          <p class="mcp-note">
+            Runs offline with zero API keys required. Optional BYOK keys (<code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>) unlock LLM narrative synthesis.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Vercel Serverless API (/api/ask)</h2>
+              <p class="card-subtitle">Zero-dependency Node ESM endpoint configured via vercel.json.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-curl-btn">Copy cURL</button>
+          </div>
+          <pre class="code-block" id="curl-snippet">curl -X POST https://your-ahgd-deployment.vercel.app/api/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Top 5 SA2 regions with the highest diabetes prevalence"}'</pre>
+          <div class="link-row">
+            <a class="btn btn-secondary btn-sm" href="https://github.com/Mrassimo/ahgd" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/Mrassimo/ahgd/blob/main/docs/ai/MCP_GUIDE.md" target="_blank" rel="noopener noreferrer">MCP Integration Guide</a>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/Mrassimo/ahgd/blob/main/docs/ai/ARCHITECTURE_V3.md" target="_blank" rel="noopener noreferrer">V3 Architecture Docs</a>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">MCP Tool &amp; Resource Catalogue</h3>
+            <p class="card-subtitle">Standardised JSON-RPC tools exposed by <code>python3 -m src.ai.mcp_server</code>.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Description</th>
+                <th>Guardrails</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">query_health_sql</td>
+                <td><span class="pill pill--emerald">Tool</span></td>
+                <td>Executes validated read-only SQL queries against the SA2 master health record.</td>
+                <td>SELECT-only AST/regex check, no DDL/DML</td>
+              </tr>
+              <tr>
+                <td class="mono">search_sa2_profiles</td>
+                <td><span class="pill pill--emerald">Tool</span></td>
+                <td>Hybrid Lexical Retrieval (BM25 + TF-IDF RRF) over SA2 geographic and clinical narratives.</td>
+                <td>Grounded SA2 code citations required</td>
+              </tr>
+              <tr>
+                <td class="mono">compare_regions</td>
+                <td><span class="pill pill--emerald">Tool</span></td>
+                <td>Compares two States/Territories or ABS Remoteness Categories across 9 equity metrics.</td>
+                <td>Aggregated cohort means only</td>
+              </tr>
+              <tr>
+                <td class="mono">detect_equity_gaps</td>
+                <td><span class="pill pill--emerald">Tool</span></td>
+                <td>Computes z-score statistical anomalies to flag high-need SA2 equity outliers.</td>
+                <td>Small-cell privacy threshold enforced</td>
+              </tr>
+              <tr>
+                <td class="mono">ask_health_agent</td>
+                <td><span class="pill pill--emerald">Tool</span></td>
+                <td>End-to-end tool-routing health copilot returning answer, SQL, trace, and citations.</td>
+                <td>Full 4-layer guardrail pipeline</td>
+              </tr>
+              <tr>
+                <td class="mono">ahgd://schema/master_health_record</td>
+                <td><span class="pill">Resource</span></td>
+                <td>Pydantic-backed column definitions, units, and government source provenance.</td>
+                <td>Read-only metadata</td>
+              </tr>
+              <tr>
+                <td class="mono">ahgd://summary/national</td>
+                <td><span class="pill">Resource</span></td>
+                <td>National SA2 summary statistics across all States, Territories, and Remoteness tiers.</td>
+                <td>Read-only aggregate</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    AHGD V3 &middot; Australian Health Geography Data Platform &middot; Built with zero runtime npm dependencies &middot; De-identified SA2-level public statistics only.
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
