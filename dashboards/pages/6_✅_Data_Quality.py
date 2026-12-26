@@ -166,6 +166,20 @@ with tab1:
         tables = conn.execute(tables_query).fetchall()
 
         if tables:
+            # Avoid grouping the entire catalogue for a single table.
+            # Match by name across schemas, as in the original per-table counts.
+            if len(tables) == 1:
+                name = tables[0][0]
+                column_counts = {name: conn.execute(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ?",
+                    [name],
+                ).fetchone()[0]}
+            else:
+                column_counts = dict(conn.execute("""
+                    SELECT table_name, COUNT(*)
+                    FROM information_schema.columns
+                    GROUP BY table_name
+                """).fetchall())
             table_stats = []
 
             for table in tables:
@@ -174,11 +188,6 @@ with tab1:
                 # Get row count
                 row_count = conn.execute(
                     f"SELECT COUNT(*) FROM {table_name}"
-                ).fetchone()[0]
-
-                # Get column count
-                col_count = conn.execute(
-                    f"SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}'"
                 ).fetchone()[0]
 
                 # Estimate size (rough estimate)
@@ -194,7 +203,7 @@ with tab1:
                 table_stats.append({
                     "Table": table_name,
                     "Rows": row_count,
-                    "Columns": col_count,
+                    "Columns": column_counts.get(table_name, 0),
                     "Est. Size (MB)": round(total_size_mb, 2),
                 })
 
