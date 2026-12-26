@@ -68,19 +68,19 @@ class DuckDBConnection:
         """
         conn = _self.get_connection()
 
+        total_sa2, mortality, utilisation, population = conn.execute(
+            """
+            SELECT COUNT(DISTINCT sa2_code), AVG(mortality_rate),
+                   AVG(utilisation_rate), SUM(total_population)
+            FROM master_health_record
+            """
+        ).fetchone()
+
         summary = {
-            "total_sa2": conn.execute(
-                "SELECT COUNT(DISTINCT sa2_code) FROM master_health_record"
-            ).fetchone()[0],
-            "avg_mortality_rate": conn.execute(
-                "SELECT AVG(mortality_rate) FROM master_health_record"
-            ).fetchone()[0],
-            "avg_utilisation_rate": conn.execute(
-                "SELECT AVG(utilisation_rate) FROM master_health_record"
-            ).fetchone()[0],
-            "total_population": conn.execute(
-                "SELECT SUM(total_population) FROM master_health_record"
-            ).fetchone()[0],
+            "total_sa2": total_sa2,
+            "avg_mortality_rate": mortality,
+            "avg_utilisation_rate": utilisation,
+            "total_population": population,
             "avg_composite_index": conn.execute(
                 "SELECT AVG(composite_health_index) FROM derived_health_indicators"
             ).fetchone()[0],
